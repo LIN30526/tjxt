@@ -1,6 +1,7 @@
 package com.tianji.course.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.convert.Convert;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -391,7 +392,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
         queryWrapper.eq(Category::getLevel, 3)
                 .in(Category::getId, thirdCateIdList);
         Long thirdCateNum = baseMapper.selectCount(queryWrapper);
-        if (!NumberUtils.equals(thirdCateNum, thirdCateIdList.size())) {
+        if (!NumberUtils.equals(thirdCateNum, Convert.toLong(thirdCateIdList.size()))) {
             throw new BizIllegalException(ErrorInfo.Msg.REQUEST_PARAM_ILLEGAL);
         }
         //2.查询所有分类，并将分类转化成map
