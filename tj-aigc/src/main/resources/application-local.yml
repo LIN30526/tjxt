@@ -8,6 +8,8 @@ spring:
         namespace: f923fb34-cb0a-4c06-8fca-ad61ea61a3f0
         group: DEFAULT_GROUP
         ip: 192.168.150.1
+      config:
+        namespace: d9d708c5-1d36-4cfd-8ebd-74304ffac488
   config:
     import:
       - nacos:${spring.application.name}.yaml # 导入本服务的配置

@@ -11,6 +11,8 @@ import com.tianji.aigc.config.SystemPromptConfig;
 import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
+import com.tianji.aigc.memory.MyAssistantMessage;
+import com.tianji.aigc.memory.RedisChatMemory;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.service.ChatSessionService;
 import com.tianji.aigc.vo.ChatEventVO;
@@ -20,17 +22,20 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
-// @Service
+@Service
 @RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
@@ -39,9 +44,9 @@ public class ChatServiceImpl implements ChatService {
     private final SystemPromptConfig systemPromptConfig;
     private final VectorStore vectorStore;
     private final ChatSessionService chatSessionService;
-    private final ConsultAgent consultAgent;
+    private final ChatMemory chatMemory;
 
-    private static final Map<String, Boolean> GENERATE_STATUS = new HashMap<>();
+    private static final Map<String, Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();
 
     // 输出结束，清除标记
     private static final ChatEventVO STOP_EVENT = ChatEventVO.builder().eventType(ChatEventTypeEnum.STOP.getValue()).build();
@@ -53,6 +58,8 @@ public class ChatServiceImpl implements ChatService {
         // 获取对话id
         var conversationId = ChatService.getConversationId(sessionId);
         var requestId = IdUtil.fastSimpleUUID();
+        // 大模型输出内容的缓存器，用于在输出中断后的数据存储
+        StringBuilder outputBuilder = new StringBuilder();
 
         //更新会话时间
         this.chatSessionService.update(sessionId, question, userId);
@@ -82,6 +89,10 @@ public class ChatServiceImpl implements ChatService {
                     GENERATE_STATUS.remove(sessionId);
                 })
                 .doOnError(throwable -> GENERATE_STATUS.remove(sessionId)) // 错误时清除标记
+                .doOnCancel(() -> {
+                    // 当输出被取消时，保存输出的内容到历史记录中
+                    this.saveStopHistoryRecord(conversationId, outputBuilder.toString());
+                })
                 .takeWhile(s -> Optional.ofNullable(GENERATE_STATUS.get(sessionId)).orElse(false))
                 // .concatWith(Flux.just("&complete&"));
                 .map(chatResponse -> {
@@ -93,9 +104,13 @@ public class ChatServiceImpl implements ChatService {
                         var messageId = ((ChatResponseMetadata) ReflectUtil.getFieldValue(chatResponse, Constant.Chats.CHAT_RESPONSE_METADATA)).getId();
                         ToolResultHolder.put(messageId, Constant.REQUEST_ID, requestId);
                     }
-                    //不做额外处理，直接返回原本的数据
+                    // 获取大模型的输出的内容
+                    String text = chatResponse.getResult().getOutput().getText();
+                    // 追加到输出内容中
+                    outputBuilder.append(text);
+                    // 封装响应对象
                     return ChatEventVO.builder()
-                            .eventData(chatResponse.getResult().getOutput().getText())
+                            .eventData(text)
                             .eventType(ChatEventTypeEnum.DATA.getValue())
                             .build();
                 })
@@ -114,6 +129,16 @@ public class ChatServiceImpl implements ChatService {
                     }
                     return Flux.just(STOP_EVENT);
                 }));
+    }
+
+    /**
+     * 保存停止输出的记录
+     *
+     * @param conversationId 会话id
+     * @param content        大模型输出的内容
+     */
+    private void saveStopHistoryRecord(String conversationId, String content) {
+        this.chatMemory.add(conversationId, new AssistantMessage(content));
     }
 
     @Override

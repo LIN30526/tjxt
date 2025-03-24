@@ -30,23 +30,4 @@ public class SessionProperties {
      */
     private List<SessionVO.Example> examples;
 
-    /**
-     * Example类表示每个示例的标题和描述。
-     */
-    @Data
-    @Builder
-    @AllArgsConstructor
-    @NoArgsConstructor
-    public static class Example {
-
-        /**
-         * 示例的标题，描述了示例的类型或内容。
-         */
-        private String title;
-
-        /**
-         * 示例的描述，具体说明了示例的内容或问题。
-         */
-        private String describe;
-    }
 }

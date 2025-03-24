@@ -16,7 +16,7 @@ import reactor.core.publisher.Flux;
 import java.util.Map;
 
 @Slf4j
-@Service
+// @Service
 @RequiredArgsConstructor
 public class AgentServiceImpl implements ChatService {
 
