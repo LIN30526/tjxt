@@ -64,7 +64,7 @@ public class SpringAIConfig {
                                           OrderTools orderTools) { // 订单工具
         return dashScopeChatClientBuilder
                 .defaultAdvisors(loggerAdvisor, messageChatMemoryAdvisor, recordOptimizationAdvisor) //添加 Advisor 功能增强
-                // .defaultTools(courseTools, orderTools) // 全局添加默认工具
+                .defaultTools(courseTools, orderTools) // 全局添加默认工具
                 .build();
     }
 
