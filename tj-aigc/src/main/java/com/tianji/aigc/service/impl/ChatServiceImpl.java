@@ -1,29 +1,43 @@
 package com.tianji.aigc.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.tianji.aigc.config.SystemPromptConfig;
 import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
+import com.tianji.aigc.tools.CourseTools;
+import com.tianji.aigc.tools.result.CourseInfo;
 import com.tianji.aigc.vo.ChatEventVO;
+import com.tianji.api.client.course.CourseClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
+import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
+@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE) // 多例对象
 public class ChatServiceImpl implements ChatService {
 
+    private final CourseClient courseClient;
     private final ChatClient chatClient;
     private final SystemPromptConfig systemPromptConfig;
     private final ChatMemory chatMemory;
@@ -34,6 +48,8 @@ public class ChatServiceImpl implements ChatService {
 
     // 结束标识
     private static final ChatEventVO STOP_EVENT = ChatEventVO.builder().eventType(ChatEventTypeEnum.STOP.getValue()).build();
+
+    private CourseInfo courseInfo;
 
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
@@ -50,7 +66,8 @@ public class ChatServiceImpl implements ChatService {
                         .param("now", DateUtil.now())
                 ) // 设置系统提示词
                 .advisors(advisor -> advisor.param(AbstractChatMemoryAdvisor.CHAT_MEMORY_CONVERSATION_ID_KEY, conversationId))
-                .toolContext(Map.of(Constant.REQUEST_ID, requestId)) // 设置工具上下文参数，传递请求id
+                // .toolContext(Map.of(Constant.REQUEST_ID, requestId)) // 设置工具上下文参数，传递请求id
+                .tools(this)
                 .user(question)
                 .stream()
                 .chatResponse()
@@ -78,15 +95,15 @@ public class ChatServiceImpl implements ChatService {
                             .build();
                 })
                 .concatWith(Flux.defer(() -> {
-                    Map<String, Object> map = ToolResultHolder.get(requestId);
-                    if (CollUtil.isNotEmpty(map)) {
-                        // 使用完成后，要删除容器中的响应数据，及时的释放内存资源
-                        ToolResultHolder.remove(requestId);
+                    if (ObjectUtil.isNotEmpty(this.courseInfo)) {
+                        // 设置field key
+                        var courseId = this.courseInfo.getId();
+                        var field = StrUtil.format(CourseTools.FIELD_NAME_FORMAT, StrUtil.lowerFirst(CourseInfo.class.getSimpleName()), courseId);
 
                         // 封装返回的VO对象，返回给前端
                         ChatEventVO chatEventVO = ChatEventVO.builder()
                                 .eventType(ChatEventTypeEnum.PARAM.getValue())
-                                .eventData(map)
+                                .eventData(Map.of(field, this.courseInfo))
                                 .build();
 
                         return Flux.just(chatEventVO, STOP_EVENT);
@@ -104,5 +121,17 @@ public class ChatServiceImpl implements ChatService {
     private void saveStopHistoryRecord(String conversationId, String text) {
         // 手动封装AssistantMessage对象，存储到redis中
         this.chatMemory.add(conversationId, new AssistantMessage(text));
+    }
+
+    @Tool(description = Constant.Tools.QUERY_COURSE_BY_ID)
+    public CourseInfo queryCourseById(@ToolParam(description = Constant.ToolParams.COURSE_ID) Long courseId) {
+        return Optional.ofNullable(courseId)
+                .map(id -> this.courseClient.baseInfo(id, true))
+                .map(CourseInfo::of)
+                .map(courseInfo -> {
+                    this.courseInfo = courseInfo;
+                    return courseInfo;
+                })
+                .orElse(null);
     }
 }

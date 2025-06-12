@@ -22,12 +22,12 @@ public class SpringAIConfig {
     @Bean
     public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
                                  Advisor loggerAdvisor, // 日志增强器
-                                 Advisor messageChatMemoryAdvisor, // 对话记忆的增强器
-                                 CourseTools courseTools // 课程工具
+                                 Advisor messageChatMemoryAdvisor // 对话记忆的增强器
+                                 // CourseTools courseTools // 课程工具
     ) {
         return chatClientBuilder
                 .defaultAdvisors(loggerAdvisor, messageChatMemoryAdvisor) // 设置默认的增强器
-                .defaultTools(courseTools) // 设置默认的tools
+                // .defaultTools(courseTools) // 设置默认的tools
                 .build();
     }
 
