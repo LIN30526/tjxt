@@ -1,8 +1,14 @@
 package com.tianji.aigc.memory;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.convert.Convert;
 import cn.hutool.json.JSONUtil;
+import com.tianji.aigc.config.ToolResultHolder;
+import com.tianji.aigc.constants.Constant;
 import org.springframework.ai.chat.messages.*;
+
+import java.util.Map;
 
 /**
  * 消息转换工具类，提供消息对象与JSON字符串之间的转换功能，主要用于Redis存储格式转换
@@ -21,6 +27,17 @@ public class MessageUtil {
         myMessage.setTextContent(message.getText());
         if (message instanceof AssistantMessage assistantMessage) {
             myMessage.setToolCalls(assistantMessage.getToolCalls());
+
+            // 问题：这里如何获取Tool执行过后的结果对象呢？
+            // 思路：请求id是我们自己生成的，SpringAI框架是不会传递这个数据的，这里只能获取到消息id
+            // 如果我们把消息id与请求id进行关联，可以通过消息id找到请求id，问题就得到解决了
+            var messageId = Convert.toStr(message.getMetadata().get(Constant.ID));
+            var requestId = Convert.toStr(ToolResultHolder.get(messageId, Constant.REQUEST_ID));
+            var params = ToolResultHolder.get(requestId);
+            if (CollUtil.isNotEmpty(params)) {
+                myMessage.setParams(params);
+            }
+            ToolResultHolder.remove(messageId);
         }
 
         if (message instanceof ToolResponseMessage toolResponseMessage) {
@@ -48,7 +65,8 @@ public class MessageUtil {
                 return new UserMessage(myMessage.getTextContent(), myMessage.getMedia(), myMessage.getMetadata());
             }
             case ASSISTANT -> {
-                return new AssistantMessage(myMessage.getTextContent(), myMessage.getMetadata(), myMessage.getToolCalls());
+                return new MyAssistantMessage(myMessage.getTextContent(), myMessage.getMetadata(), myMessage.getToolCalls(), myMessage.getMedia(), myMessage.getParams());
+                // return new AssistantMessage(myMessage.getTextContent(), myMessage.getMetadata(), myMessage.getToolCalls());
             }
             case TOOL -> {
                 return new ToolResponseMessage(myMessage.getToolResponses(), myMessage.getMetadata());
