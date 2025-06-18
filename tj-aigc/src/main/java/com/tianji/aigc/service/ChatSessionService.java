@@ -54,4 +54,12 @@ public interface ChatSessionService extends IService<ChatSession> {
      * @param sessionId 会话id
      */
     void deleteHistorySession(String sessionId);
+
+    /**
+     * 更新历史会话标题
+     *
+     * @param sessionId 会话id
+     * @param title     标题
+     */
+    void updateTitle(String sessionId, String title);
 }
