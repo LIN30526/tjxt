@@ -28,7 +28,7 @@ public class SystemPromptConfig {
     public void init() {
         // 读取配置文件
         loadConfig(aiProperties.getSystem().getChat(), chatSystemMessage);
-        loadConfig(aiProperties.getTitle().getChat(), chatTitleMessage);
+        loadConfig(aiProperties.getSystem().getTitle(), chatTitleMessage);
     }
 
     private void loadConfig(AIProperties.System.Chat chatConfig, AtomicReference<String> target) {

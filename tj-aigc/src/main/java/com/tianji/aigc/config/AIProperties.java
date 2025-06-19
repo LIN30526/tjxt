@@ -10,11 +10,11 @@ import org.springframework.context.annotation.Configuration;
 public class AIProperties {
 
     private System system; // 系统提示语，用于课程推荐、购买业务
-    private System title; // 用于提取标题
 
     @Data
     public static class System {
         private Chat chat; // 系统提示语，用于课程推荐、购买业务
+        private Chat title; // 用于提取标题
 
         @Data
         public static class Chat {
