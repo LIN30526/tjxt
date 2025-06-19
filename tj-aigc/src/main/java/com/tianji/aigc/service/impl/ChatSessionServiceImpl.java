@@ -10,6 +10,7 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.aigc.config.SessionProperties;
+import com.tianji.aigc.config.SystemPromptConfig;
 import com.tianji.aigc.entity.ChatSession;
 import com.tianji.aigc.enums.MessageTypeEnum;
 import com.tianji.aigc.mapper.ChatSessionMapper;
@@ -21,10 +22,12 @@ import com.tianji.aigc.vo.MessageVO;
 import com.tianji.aigc.vo.SessionVO;
 import com.tianji.common.utils.UserContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -40,6 +43,8 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
 
     private final SessionProperties sessionProperties;
     private final ChatMemory chatMemory;
+    private final ChatModel chatModel;
+    private final SystemPromptConfig systemPromptConfig;
 
     @Override
     public SessionVO createSession(Integer num) {
@@ -113,9 +118,21 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
 
         if (ObjectUtil.isNotEmpty(title) && ObjectUtil.isEmpty(chatSession.getTitle())) {
             // 对会话设置标题数据
-            chatSession.setTitle(StrUtil.sub(title, 0, 100));
+            // chatSession.setTitle(StrUtil.sub(title, 0, 100));
 
             // 作业：让AI提炼标题（需要自定义系统提示词，对接AI大模型，进行提炼）
+            String userText = StrUtil.format("""
+                    对话内容：
+                    {}
+                    """, title);
+            String titleContent = ChatClient.builder(this.chatModel)
+                    .build()
+                    .prompt()
+                    .system(this.systemPromptConfig.getChatTitleMessage().get())
+                    .user(userText)
+                    .call()
+                    .content();
+            chatSession.setTitle(titleContent);
         }
 
         // 设置会话的更新时间
