@@ -35,3 +35,5 @@ tj:
           timeout-ms: 20000
         title:
           data-id: system-chat-title-message.txt
+        route-agent:
+          data-id: route-agent-system-message.txt
