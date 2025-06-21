@@ -84,7 +84,7 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
         List<Message> messageList = this.chatMemory.get(conversationId, AbstractChatMemoryAdvisor.DEFAULT_CHAT_MEMORY_RESPONSE_SIZE);
 
         //对数组进行倒序处理
-        CollUtil.reverse(messageList);
+        // CollUtil.reverse(messageList);
 
         return StreamUtil.of(messageList)
                 .filter(message -> message.getMessageType() == MessageType.USER || message.getMessageType() == MessageType.ASSISTANT)

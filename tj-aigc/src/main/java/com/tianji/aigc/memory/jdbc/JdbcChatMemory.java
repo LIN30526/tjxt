@@ -7,6 +7,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tianji.aigc.entity.ChatRecord;
 import com.tianji.aigc.memory.MessageUtil;
+import com.tianji.aigc.memory.MyChatMemory;
 import com.tianji.aigc.service.ChatRecordService;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -14,7 +15,7 @@ import org.springframework.ai.chat.messages.Message;
 
 import java.util.List;
 
-public class JdbcChatMemory implements ChatMemory {
+public class JdbcChatMemory implements ChatMemory, MyChatMemory {
 
     @Resource
     private ChatRecordService chatRecordService;
@@ -54,6 +55,9 @@ public class JdbcChatMemory implements ChatMemory {
         // 查询数据库
         var chatRecordList = this.chatRecordService.list(queryWrapper);
 
+        // 反转对话记录
+        CollUtil.reverse(chatRecordList);
+
         // 转为Message列表并返回
         return CollStreamUtil.toList(chatRecordList, chatRecord -> MessageUtil.toMessage(chatRecord.getData()));
     }
@@ -62,5 +66,21 @@ public class JdbcChatMemory implements ChatMemory {
     public void clear(String conversationId) {
         var queryWrapper = Wrappers.<ChatRecord>lambdaQuery().eq(ChatRecord::getConversationId, conversationId);
         this.chatRecordService.remove(queryWrapper);
+    }
+
+    @Override
+    public void optimization(String conversationId) {
+        // 构造查询条件，查询最近lastN条记录
+        var queryWrapper = Wrappers.<ChatRecord>lambdaQuery()
+                .eq(ChatRecord::getConversationId, conversationId)
+                .orderByDesc(ChatRecord::getCreateTime)
+                .last("LIMIT 2");
+        // 查询数据库
+        var chatRecordList = this.chatRecordService.list(queryWrapper);
+        if (CollUtil.isEmpty(chatRecordList)) {
+            return;
+        }
+        // 删除数据
+        this.chatRecordService.removeByIds(CollStreamUtil.toList(chatRecordList, ChatRecord::getId));
     }
 }

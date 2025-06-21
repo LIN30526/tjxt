@@ -37,3 +37,7 @@ tj:
           data-id: system-chat-title-message.txt
         route-agent:
           data-id: route-agent-system-message.txt
+        recommend-agent:
+          data-id: recommend-agent-system-message.txt
+        buy-agent:
+          data-id: buy-agent-system-message.txt

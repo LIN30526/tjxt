@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollStreamUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.tianji.aigc.memory.MessageUtil;
+import com.tianji.aigc.memory.MyChatMemory;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
@@ -13,7 +14,7 @@ import org.springframework.data.mongodb.core.query.Query;
 
 import java.util.List;
 
-public class MongoDBChatMemory implements ChatMemory {
+public class MongoDBChatMemory implements ChatMemory, MyChatMemory {
 
     @Resource
     private MongoTemplate mongoTemplate;
@@ -50,7 +51,7 @@ public class MongoDBChatMemory implements ChatMemory {
 
         Query query = Query.query(Criteria.where("conversationId").is(conversationId)); //构造查询条件
         ChatRecord chatRecord = this.mongoTemplate.findOne(query, ChatRecord.class);
-        if(ObjectUtil.isEmpty(chatRecord)){
+        if (ObjectUtil.isEmpty(chatRecord)) {
             return List.of();
         }
 
@@ -68,5 +69,10 @@ public class MongoDBChatMemory implements ChatMemory {
     public void clear(String conversationId) {
         Query query = Query.query(Criteria.where("conversationId").is(conversationId)); //构造查询条件
         this.mongoTemplate.remove(query, ChatRecord.class);
+    }
+
+    @Override
+    public void optimization(String conversationId) {
+        //TODO 待实现
     }
 }
