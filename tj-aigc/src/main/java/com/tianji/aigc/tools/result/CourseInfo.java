@@ -23,7 +23,7 @@ public class CourseInfo {
     private String name;
     @JsonPropertyDescription("课程价格，单位为元，货币为人民币")
     private double price;
-    @JsonPropertyDescription("课程学习有效期，单位：月")
+    @JsonPropertyDescription("课程学习有效期，单位：月，9999代表永久有效")
     private Integer validDuration;
     @JsonPropertyDescription("适用人群，例如：初学者")
     private String usePeople;
