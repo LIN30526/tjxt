@@ -43,7 +43,7 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
 
     private final SessionProperties sessionProperties;
     private final ChatMemory chatMemory;
-    private final ChatModel chatModel;
+    private final ChatModel dashscopeChatModel;
     private final SystemPromptConfig systemPromptConfig;
 
     @Override
@@ -125,7 +125,7 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
                     对话内容：
                     {}
                     """, title);
-            String titleContent = ChatClient.builder(this.chatModel)
+            String titleContent = ChatClient.builder(this.dashscopeChatModel)
                     .build()
                     .prompt()
                     .system(this.systemPromptConfig.getChatTitleMessage().get())

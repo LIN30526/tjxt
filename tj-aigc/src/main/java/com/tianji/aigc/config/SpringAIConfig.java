@@ -23,15 +23,24 @@ import org.springframework.context.annotation.Configuration;
 public class SpringAIConfig {
 
     @Bean
-    public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
+    public ChatClient chatClient(ChatClient.Builder dashscopeChatClientBuilder,
                                  Advisor loggerAdvisor, // 日志增强器
                                  Advisor messageChatMemoryAdvisor, // 对话记忆的增强器
                                  CourseTools courseTools, // 课程工具
                                  OrderTools orderTools
     ) {
-        return chatClientBuilder
+        return dashscopeChatClientBuilder
                 .defaultAdvisors(loggerAdvisor, messageChatMemoryAdvisor) // 设置默认的增强器
                 .defaultTools(courseTools, orderTools) // 设置默认的tools
+                .build();
+    }
+
+    @Bean
+    public ChatClient openAiChatClient(ChatClient.Builder openAiChatClientBuilder,
+                                 Advisor loggerAdvisor // 日志增强器
+    ) {
+        return openAiChatClientBuilder
+                .defaultAdvisors(loggerAdvisor) // 设置默认的增强器
                 .build();
     }
 

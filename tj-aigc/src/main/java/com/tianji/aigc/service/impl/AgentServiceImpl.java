@@ -55,6 +55,11 @@ public class AgentServiceImpl implements ChatService {
 
     @Override
     public void stop(String sessionId) {
+        Objects.requireNonNull(this.findAgentByType(AgentTypeEnum.ROUTE)).stop(sessionId);
+    }
 
+    @Override
+    public String chatText(String question) {
+        return "";
     }
 }

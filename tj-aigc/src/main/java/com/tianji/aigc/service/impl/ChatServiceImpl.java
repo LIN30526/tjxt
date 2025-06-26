@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ChatServiceImpl implements ChatService {
 
     private final ChatClient chatClient;
+    private final ChatClient openAiChatClient;
     private final SystemPromptConfig systemPromptConfig;
     private final ChatMemory chatMemory;
     private final VectorStore vectorStore;
@@ -139,5 +140,14 @@ public class ChatServiceImpl implements ChatService {
     private void saveStopHistoryRecord(String conversationId, String text) {
         // 手动封装AssistantMessage对象，存储到redis中
         this.chatMemory.add(conversationId, new AssistantMessage(text));
+    }
+
+    @Override
+    public String chatText(String question) {
+        return this.openAiChatClient.prompt()
+                .system(promptSystem -> promptSystem.text(this.systemPromptConfig.getTextSystemMessage().get()))
+                .user(question)
+                .call()
+                .content();
     }
 }

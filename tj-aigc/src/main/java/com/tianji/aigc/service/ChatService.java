@@ -31,4 +31,12 @@ public interface ChatService {
      * @param sessionId 会话id
      */
     void stop(String sessionId);
+
+    /**
+     * 获取AI大模型对话的文本结果
+     *
+     * @param question 用户问题
+     * @return 文本结果
+     */
+    String chatText(String question);
 }

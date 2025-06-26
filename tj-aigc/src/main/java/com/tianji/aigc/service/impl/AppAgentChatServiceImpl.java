@@ -121,4 +121,9 @@ public class AppAgentChatServiceImpl implements ChatService {
         // 手动封装AssistantMessage对象，存储到redis中
         this.chatMemory.add(conversationId, new AssistantMessage(text));
     }
+
+    @Override
+    public String chatText(String question) {
+        return "";
+    }
 }
