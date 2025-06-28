@@ -64,6 +64,7 @@ public class AppAgentChatServiceImpl implements ChatService {
                 .bizParams(JsonUtils.toJsonObject(bizParams))
                 .incrementalOutput(true) // 开启增强输出
                 .sessionId(sessionId) // 用于会话记忆的
+                .parameter("flow_stream_mode", "agent_format")
                 .build();
 
         // 创建APP对象并且开始执行

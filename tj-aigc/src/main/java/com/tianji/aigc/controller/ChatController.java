@@ -3,6 +3,7 @@ package com.tianji.aigc.controller;
 import com.tianji.aigc.dto.ChatDTO;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.vo.ChatEventVO;
+import com.tianji.aigc.vo.TemplateVO;
 import com.tianji.common.annotations.NoWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -15,6 +16,7 @@ import reactor.core.publisher.Flux;
 public class ChatController {
 
     private final ChatService chatService;
+    private static final TemplateVO TEMPLATE_VO = new TemplateVO();
 
     @NoWrapper // 不进行包装，直接返回数据
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -30,5 +32,11 @@ public class ChatController {
     @PostMapping("/text")
     public String chatText(@RequestBody String question) {
         return this.chatService.chatText(question);
+    }
+
+
+    @GetMapping("/templates")
+    public TemplateVO getTemplates() {
+        return TEMPLATE_VO;
     }
 }
