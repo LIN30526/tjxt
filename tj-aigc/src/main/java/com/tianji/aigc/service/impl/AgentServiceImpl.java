@@ -60,6 +60,6 @@ public class AgentServiceImpl implements ChatService {
 
     @Override
     public String chatText(String question) {
-        return "";
+        return Objects.requireNonNull(this.findAgentByType(AgentTypeEnum.TEXT)).process(question, null);
     }
 }

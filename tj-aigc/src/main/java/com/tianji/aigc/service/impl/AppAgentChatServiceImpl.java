@@ -125,6 +125,20 @@ public class AppAgentChatServiceImpl implements ChatService {
 
     @Override
     public String chatText(String question) {
-        return "";
+        // 设置APP请求参数
+        ApplicationParam applicationParam = ApplicationParam.builder()
+                .apiKey(this.dashScopeProperties.getKey())
+                .appId(this.dashScopeProperties.getTextAppAgent().getId())
+                .prompt(question)
+                .build();
+
+        try {
+            // 创建APP对象并且开始执行
+            var application = new Application();
+            ApplicationResult result = application.call(applicationParam);
+            return result.getOutput().getText();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }
