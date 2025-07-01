@@ -28,6 +28,7 @@ tj:
   ai:
     chat-memory: MYSQL # Redis / MYSQL / MongoDB
     chat-type: ROUTE # ROUTE / ENHANCE / APP
+    audio-type: DASHSCOPE # OPENAI / DASHSCOPE
     prompt:
       system:
         chat:
@@ -48,3 +49,10 @@ tj:
           data-id: knowledge-agent-system-message.txt
         text:
           data-id: text-system-chat-message.txt
+  ali:
+    oss:
+      endpoint: oss-cn-shanghai.aliyuncs.com
+      access-id: ${OSS_ACCESSKEY_ID}
+      access-key: ${OSS_ACCESSKEY_SECRET}
+      bucket: itcast-zzj
+

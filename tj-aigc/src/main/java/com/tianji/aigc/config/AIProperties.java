@@ -29,4 +29,5 @@ public class AIProperties {
             private long timeoutMs = 20000L; // 读取的超时时间，单位毫秒
         }
     }
+
 }
