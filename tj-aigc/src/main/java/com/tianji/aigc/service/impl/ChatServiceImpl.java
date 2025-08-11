@@ -1,7 +1,11 @@
 package com.tianji.aigc.service.impl;
 
 import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.tianji.aigc.config.SystemPromptConfig;
+import com.tianji.aigc.config.ToolResultHolder;
+import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.vo.ChatEventVO;
@@ -10,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -21,12 +26,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
+    public static final ChatEventVO STOP_EVENT = ChatEventVO.builder().eventType(ChatEventTypeEnum.STOP.getValue()).build();
     private final ChatClient chatClient;
     private final SystemPromptConfig systemPromptConfig;
     private final ChatMemory chatMemory;
+    private final StringRedisTemplate stringRedisTemplate;
     // 通过一个容器，保存当前会话的会话ID 以及 是否继续生成的标识，用于后续停止会话
     // 容器实现：1、使用Map， 2、如果考虑到分布式场景的话，需要使用redis
-    private static final Map<String, Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();
+    // private static final Map<String, Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();
+    private static final String GENERATE_STATUS_KEY = "GENERATE_STATUS";
 
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
@@ -34,6 +42,10 @@ public class ChatServiceImpl implements ChatService {
         var conversationId = ChatService.getConversationId(sessionId);
         // 大模型输出内容的缓存器，用于在输出中断后的数据存储
         var outputBuilder = new StringBuilder();
+        var hashOps = this.stringRedisTemplate.boundHashOps(GENERATE_STATUS_KEY);
+
+        // 生成请求id
+        var requestId = IdUtil.simpleUUID();
 
         return this.chatClient.prompt()
                 .system(promptSystem -> promptSystem
@@ -41,17 +53,18 @@ public class ChatServiceImpl implements ChatService {
                         .params(Map.of("now", DateUtil.now())) // 系统提示词当前时间参数
                 )
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId)) // 设置对话记忆中的对话id
+                .toolContext(Map.of(Constant.REQUEST_ID, requestId)) // 向工具中传递参数
                 .user(question)
                 .stream()
                 .chatResponse()
-                .doFirst(() -> GENERATE_STATUS.put(sessionId, true)) // 生成开始时，设置标识
-                .doOnError(throwable -> GENERATE_STATUS.remove(sessionId)) // 异常结束时，删除标识
-                .doOnComplete(() -> GENERATE_STATUS.remove(sessionId)) // 正常结束时，删除标识
+                .doFirst(() -> hashOps.put(sessionId, "true")) // 生成开始时，设置标识
+                .doOnError(throwable -> hashOps.delete(sessionId)) // 异常结束时，删除标识
+                .doOnComplete(() -> hashOps.delete(sessionId)) // 正常结束时，删除标识
                 .doOnCancel(() -> {
                     // 当输出被取消时，保存输出的内容到历史记录中
                     this.saveStopHistoryRecord(conversationId, outputBuilder.toString());
                 }) // 打断输出的事件
-                .takeWhile(response -> GENERATE_STATUS.getOrDefault(sessionId, false)) // 后续生成的条件，true：继续生成，false：停止生成
+                .takeWhile(response -> hashOps.get(sessionId) != null) // 后续生成的条件，true：继续生成，false：停止生成
                 .map(chatResponse -> {
                     // 大模型生成的内容
                     var text = chatResponse.getResult().getOutput().getText();
@@ -62,9 +75,18 @@ public class ChatServiceImpl implements ChatService {
                             .eventType(ChatEventTypeEnum.DATA.getValue())
                             .build();
                 })
-                .concatWith(Flux.just(ChatEventVO.builder()
-                        .eventType(ChatEventTypeEnum.STOP.getValue())
-                        .build())); // 结束标识
+                .concatWith(Flux.defer(() -> {
+                    var result = ToolResultHolder.get(requestId);
+                    if (ObjectUtil.isNotEmpty(result)) {
+                        ToolResultHolder.remove(requestId);
+                        // 工具被调用了，需要向前端传递参数
+                        return Flux.just(ChatEventVO.builder()
+                                .eventType(ChatEventTypeEnum.PARAM.getValue())
+                                .eventData(result)
+                                .build(), STOP_EVENT);
+                    }
+                    return Flux.just(STOP_EVENT); // 结束标识
+                }));
     }
 
     /**
@@ -79,6 +101,7 @@ public class ChatServiceImpl implements ChatService {
 
     @Override
     public void stop(String sessionId) {
-        GENERATE_STATUS.remove(sessionId);
+        var hashOps = this.stringRedisTemplate.boundHashOps(GENERATE_STATUS_KEY);
+        hashOps.delete(sessionId);
     }
 }

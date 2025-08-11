@@ -1,6 +1,9 @@
 package com.tianji.aigc.config;
 
 import com.tianji.aigc.memory.RedisChatMemoryRepository;
+import com.tianji.aigc.memory.jdbc.JdbcChatMemoryRepository;
+import com.tianji.aigc.memory.mongodb.MongoDBChatMemoryRepository;
+import com.tianji.aigc.tools.CourseTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
@@ -9,6 +12,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -24,10 +28,12 @@ public class SpringAIConfig {
     @Bean
     public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
                                  Advisor loggerAdvisor,  // 日志记录器
-                                 Advisor messageChatMemoryAdvisor // 对话记忆
+                                 Advisor messageChatMemoryAdvisor, // 对话记忆
+                                 CourseTools courseTools
     ) {
         return chatClientBuilder
                 .defaultAdvisors(loggerAdvisor, messageChatMemoryAdvisor) //添加 Advisor 功能增强
+                .defaultTools(courseTools) // 添加课程工具
                 .build();
     }
 
@@ -40,8 +46,21 @@ public class SpringAIConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(prefix = "tj.ai.memory", value = "type", havingValue = "Redis")
     public ChatMemoryRepository redisChatMemoryRepository() {
         return new RedisChatMemoryRepository();
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "tj.ai.memory", value = "type", havingValue = "MYSQL")
+    public ChatMemoryRepository jdbcChatMemoryRepository() {
+        return new JdbcChatMemoryRepository();
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "tj.ai.memory", value = "type", havingValue = "MongoDB")
+    public ChatMemoryRepository mongoDBChatMemoryRepository() {
+        return new MongoDBChatMemoryRepository();
     }
 
     @Bean

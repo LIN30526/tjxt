@@ -34,3 +34,4 @@ tj:
           timeout-ms: 20000
     memory:
       max: 100
+      type: MongoDB #对话记忆存储方式，Redis / MYSQL / MongoDB
