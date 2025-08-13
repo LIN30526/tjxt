@@ -3,12 +3,14 @@ package com.tianji.aigc.service.impl;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.tianji.aigc.config.SystemPromptConfig;
 import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.vo.ChatEventVO;
+import com.tianji.common.utils.UserContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
@@ -47,13 +49,16 @@ public class ChatServiceImpl implements ChatService {
         // 生成请求id
         var requestId = IdUtil.simpleUUID();
 
+        // 获取到当前登录的用户id
+        var userId = UserContext.getUser();
+
         return this.chatClient.prompt()
                 .system(promptSystem -> promptSystem
                         .text(this.systemPromptConfig.getChatSystemMessage().get()) // 系统提示词
                         .params(Map.of("now", DateUtil.now())) // 系统提示词当前时间参数
                 )
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId)) // 设置对话记忆中的对话id
-                .toolContext(Map.of(Constant.REQUEST_ID, requestId)) // 向工具中传递参数
+                .toolContext(Map.of(Constant.REQUEST_ID, requestId, Constant.USER_ID, userId)) // 向工具中传递参数
                 .user(question)
                 .stream()
                 .chatResponse()
@@ -70,6 +75,16 @@ public class ChatServiceImpl implements ChatService {
                     var text = chatResponse.getResult().getOutput().getText();
                     // 追加到输出内容中
                     outputBuilder.append(text);
+
+                    // 获取到消息的结束原因
+                    var finishReason = chatResponse.getResult().getMetadata().getFinishReason();
+                    if (StrUtil.equals(finishReason, Constant.STOP)) {
+                        // 获取到消息id
+                        var messageId = chatResponse.getMetadata().getId();
+                        // 将消息id与请求id进行关联
+                        ToolResultHolder.put(messageId, Constant.REQUEST_ID, requestId);
+                    }
+
                     return ChatEventVO.builder()
                             .eventData(text)
                             .eventType(ChatEventTypeEnum.DATA.getValue())
