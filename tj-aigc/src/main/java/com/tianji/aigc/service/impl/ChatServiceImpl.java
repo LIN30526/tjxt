@@ -14,8 +14,11 @@ import com.tianji.common.utils.UserContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -33,6 +36,7 @@ public class ChatServiceImpl implements ChatService {
     private final SystemPromptConfig systemPromptConfig;
     private final ChatMemory chatMemory;
     private final StringRedisTemplate stringRedisTemplate;
+    private final VectorStore vectorStore;
     // 通过一个容器，保存当前会话的会话ID 以及 是否继续生成的标识，用于后续停止会话
     // 容器实现：1、使用Map， 2、如果考虑到分布式场景的话，需要使用redis
     // private static final Map<String, Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();
@@ -52,12 +56,22 @@ public class ChatServiceImpl implements ChatService {
         // 获取到当前登录的用户id
         var userId = UserContext.getUser();
 
+        // 定义RAG增强
+        var qaAdvisor = QuestionAnswerAdvisor.builder(this.vectorStore)
+                .searchRequest(SearchRequest.builder()
+                        .similarityThreshold(0.6d) // 相似度阈值
+                        .topK(6) // 搜索的条数
+                        .build())
+                .build();
+
         return this.chatClient.prompt()
                 .system(promptSystem -> promptSystem
                         .text(this.systemPromptConfig.getChatSystemMessage().get()) // 系统提示词
                         .params(Map.of("now", DateUtil.now())) // 系统提示词当前时间参数
                 )
-                .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId)) // 设置对话记忆中的对话id
+                .advisors(advisor -> advisor
+                        .advisors(qaAdvisor) // 添加RAG增强
+                        .param(ChatMemory.CONVERSATION_ID, conversationId)) // 设置对话记忆中的对话id
                 .toolContext(Map.of(Constant.REQUEST_ID, requestId, Constant.USER_ID, userId)) // 向工具中传递参数
                 .user(question)
                 .stream()

@@ -3,6 +3,7 @@ package com.tianji.aigc.memory.jdbc;
 import cn.hutool.core.collection.CollStreamUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.tianji.aigc.entity.ChatRecord;
 import com.tianji.aigc.memory.MessageUtil;
@@ -23,9 +24,9 @@ public class JdbcChatMemoryRepository implements ChatMemoryRepository {
 
     @Override
     public List<String> findConversationIds() {
-        var chatRecordList = this.chatRecordService.lambdaQuery()
-                .select(ChatRecord::getConversationId)
-                .list();
+        var queryWrapper = new QueryWrapper<ChatRecord>();
+        queryWrapper.select("DISTINCT conversationId");
+        var chatRecordList = this.chatRecordService.list(queryWrapper);
         return CollStreamUtil.toList(chatRecordList, ChatRecord::getConversationId);
     }
 
