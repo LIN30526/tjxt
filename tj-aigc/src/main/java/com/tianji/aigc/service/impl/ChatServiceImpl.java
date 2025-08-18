@@ -9,6 +9,7 @@ import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
+import com.tianji.aigc.service.ChatSessionService;
 import com.tianji.aigc.vo.ChatEventVO;
 import com.tianji.common.utils.UserContext;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class ChatServiceImpl implements ChatService {
     private final ChatMemory chatMemory;
     private final StringRedisTemplate stringRedisTemplate;
     private final VectorStore vectorStore;
+    private final ChatSessionService chatSessionService;
     // 通过一个容器，保存当前会话的会话ID 以及 是否继续生成的标识，用于后续停止会话
     // 容器实现：1、使用Map， 2、如果考虑到分布式场景的话，需要使用redis
     // private static final Map<String, Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();
@@ -63,6 +65,9 @@ public class ChatServiceImpl implements ChatService {
                         .topK(6) // 搜索的条数
                         .build())
                 .build();
+
+        // 更新会话标题或更新时间
+        this.chatSessionService.update(sessionId, question, userId);
 
         return this.chatClient.prompt()
                 .system(promptSystem -> promptSystem

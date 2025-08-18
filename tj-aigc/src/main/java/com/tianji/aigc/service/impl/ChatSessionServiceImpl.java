@@ -1,9 +1,13 @@
 package com.tianji.aigc.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollStreamUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.stream.StreamUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.aigc.config.SessionProperties;
 import com.tianji.aigc.entity.ChatSession;
@@ -12,6 +16,7 @@ import com.tianji.aigc.mapper.ChatSessionMapper;
 import com.tianji.aigc.memory.MyAssistantMessage;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.service.ChatSessionService;
+import com.tianji.aigc.vo.ChatSessionVO;
 import com.tianji.aigc.vo.MessageVO;
 import com.tianji.aigc.vo.SessionVO;
 import com.tianji.common.utils.UserContext;
@@ -19,9 +24,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -80,5 +89,96 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
                             .build();
                 })
                 .toList();
+    }
+
+    @Async // 异步更新数据
+    @Override
+    public void update(String sessionId, String title, Long userId) {
+        // 获取会话列表
+        var chatSessionList = super.lambdaQuery()
+                .eq(ChatSession::getSessionId, sessionId)
+                .eq(ChatSession::getUserId, userId)
+                .list();
+
+        if (CollUtil.isEmpty(chatSessionList)) {
+            return;
+        }
+
+        // 获取第一个会话对象数据
+        var chatSession = chatSessionList.get(0);
+
+        if (StrUtil.isEmpty(chatSession.getTitle()) && StrUtil.isNotEmpty(title)) {
+            // 更新会话标题，如果标题长度超过100个字符，则截取100个字符
+            chatSession.setTitle(StrUtil.sub(title, 0, 100));
+        }
+
+        // 设置更新时间
+        chatSession.setUpdateTime(LocalDateTime.now());
+
+        // 更新数据
+        super.updateById(chatSession);
+    }
+
+    @Override
+    public Map<String, List<ChatSessionVO>> queryHistorySession() {
+        var userId = UserContext.getUser();
+        // 根据条件查询会话列表
+        var chatSessionList = super.lambdaQuery()
+                .eq(ChatSession::getUserId, userId)
+                .isNotNull(ChatSession::getTitle)
+                .orderByDesc(ChatSession::getUpdateTime)
+                .last("LIMIT 30")
+                .list();
+
+        if (CollUtil.isEmpty(chatSessionList)) {
+            return Map.of();
+        }
+
+        // 转化为vo对象列表
+        var chatSessionVOList = CollStreamUtil.toList(chatSessionList, chatSession -> ChatSessionVO.builder()
+                .title(chatSession.getTitle())
+                .updateTime(chatSession.getUpdateTime())
+                .sessionId(chatSession.getSessionId())
+                .build());
+
+        // 根据时间差进行数据分组
+        final var TODAY = "当天";
+        final var LAST_30_DAYS = "最近30天";
+        final var LAST_YEAR = "最近1年";
+        final var MORE_THAN_YEAR = "1年以上";
+
+        // 获取当前的日期
+        var now = LocalDateTime.now().toLocalDate();
+
+        return CollStreamUtil.groupByKey(chatSessionVOList, chatSessionVO -> {
+            var days = Math.abs(ChronoUnit.DAYS.between(chatSessionVO.getUpdateTime().toLocalDate(), now));
+            if (days == 0) {
+                return TODAY;
+            } else if (days <= 30) {
+                return LAST_30_DAYS;
+            } else if (days <= 365) {
+                return LAST_YEAR;
+            } else {
+                return MORE_THAN_YEAR;
+            }
+        });
+    }
+
+    @Override
+    public void deleteHistorySession(String sessionId) {
+        // 历史会话的删除，需要删除数据库和ChatMemory中的数据
+        var userId = UserContext.getUser();
+
+        // 构造删除条件
+        var queryWrapper = Wrappers.<ChatSession>lambdaQuery()
+                .eq(ChatSession::getSessionId, sessionId)
+                .eq(ChatSession::getUserId, userId);
+
+        // 删除数据库数据
+        super.remove(queryWrapper);
+
+        // 获取对话id
+        var conversationId = ChatService.getConversationId(sessionId);
+        this.chatMemory.clear(conversationId);
     }
 }
