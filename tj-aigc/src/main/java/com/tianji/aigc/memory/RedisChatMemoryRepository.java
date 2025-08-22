@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * 基于Redis实现的ChatMemoryRepository
  */
-public class RedisChatMemoryRepository implements ChatMemoryRepository {
+public class RedisChatMemoryRepository implements ChatMemoryRepository, MyChatMemoryRepository {
 
     // 默认redis中key的前缀
     public static final String DEFAULT_PREFIX = "CHAT:";
@@ -72,5 +72,13 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
     private String getKey(String conversationId) {
         return this.prefix + conversationId;
+    }
+
+    @Override
+    public void optimization(String conversationId) {
+        var redisKey = this.getKey(conversationId);
+        var listOps = this.stringRedisTemplate.boundListOps(redisKey);
+        // 从列表的右侧弹出两个元素，就相当于删除了最近的2条数据
+        listOps.rightPop(1);
     }
 }
