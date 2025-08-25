@@ -1,6 +1,7 @@
 package com.tianji.aigc.service.impl;
 
 import cn.hutool.extra.spring.SpringUtil;
+import com.tianji.aigc.agent.AbstractAgent;
 import com.tianji.aigc.agent.Agent;
 import com.tianji.aigc.enums.AgentTypeEnum;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
@@ -33,10 +34,10 @@ public class AgentServiceImpl implements ChatService {
             return Flux.just(ChatEventVO.builder()
                     .eventType(ChatEventTypeEnum.DATA.getValue())
                     .eventData(routeResult)
-                    .build());
+                    .build(), AbstractAgent.STOP_EVENT);
         }
         // 找到对应的智能体，获取智能体的处理结果
-        return agent.processStream(routeResult, sessionId);
+        return agent.processStream(question, sessionId);
     }
 
     /**

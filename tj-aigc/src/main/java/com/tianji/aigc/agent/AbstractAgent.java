@@ -99,6 +99,11 @@ public abstract class AbstractAgent implements Agent {
     public String process(String question, String sessionId) {
         // 生成请求id
         var requestId = this.generateRequestId();
+        // 获取到当前登录的用户id
+        var userId = UserContext.getUser();
+        //更新会话时间
+        this.chatSessionService.update(sessionId, question, userId);
+
         return this.getChatClientRequest(question, sessionId, requestId)
                 .call()
                 .content();

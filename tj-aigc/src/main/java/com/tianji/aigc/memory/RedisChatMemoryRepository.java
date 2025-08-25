@@ -78,7 +78,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository, MyChatMe
     public void optimization(String conversationId) {
         var redisKey = this.getKey(conversationId);
         var listOps = this.stringRedisTemplate.boundListOps(redisKey);
-        // 从列表的右侧弹出两个元素，就相当于删除了最近的2条数据
-        listOps.rightPop(1);
+        // 从列表的右侧弹出1个元素，就相当于删除了最近的1条数据
+        listOps.rightPop(2);
     }
 }
