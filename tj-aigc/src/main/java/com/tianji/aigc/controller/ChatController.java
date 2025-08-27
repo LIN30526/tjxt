@@ -29,4 +29,9 @@ public class ChatController {
         this.chatService.stop(sessionId);
     }
 
+    @PostMapping("/text")
+    public String chatText(@RequestBody String question) {
+        return this.chatService.chatText(question);
+    }
+
 }

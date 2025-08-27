@@ -39,6 +39,7 @@ public class ChatServiceImpl implements ChatService {
 
     public static final ChatEventVO STOP_EVENT = ChatEventVO.builder().eventType(ChatEventTypeEnum.STOP.getValue()).build();
     private final ChatClient chatClient;
+    private final ChatClient openAiChatClient;
     private final SystemPromptConfig systemPromptConfig;
     private final ChatMemory chatMemory;
     private final StringRedisTemplate stringRedisTemplate;
@@ -142,5 +143,13 @@ public class ChatServiceImpl implements ChatService {
     public void stop(String sessionId) {
         var hashOps = this.stringRedisTemplate.boundHashOps(GENERATE_STATUS_KEY);
         hashOps.delete(sessionId);
+    }
+
+    @Override
+    public String chatText(String question) {
+        return this.openAiChatClient.prompt()
+                .system(this.systemPromptConfig.getTextSystemMessage().get())
+                .user(question)
+                .call().content();
     }
 }
